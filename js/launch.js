@@ -85,6 +85,7 @@ STR.launch = (function () {
   let P0 = null;                 // где стояли в момент «Я готов»
   let seq = null, prepTimer = null, closeTimer = null;
   let ac = null;                 // звук
+  let rideCb = null;             // заезд с другом (js/ride.js): обратные вызовы onGo / onFalse / onCancel
 
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmtDist = m => m < 1000 ? Math.round(m) + ' м' : (m / 1000).toFixed(1) + ' км';
@@ -184,10 +185,11 @@ STR.launch = (function () {
     refreshPrepare();
   }
 
-  function checks() {
+  function checks(rt) {
+    rt = rt || route;
     const p = last;
     if (!p) return { ok: false, line: { ok: false, t: 'Определяю местоположение…' }, still: { ok: false, t: 'Стоите на месте' }, gps: { ok: false, t: 'Ищу GPS-сигнал…' } };
-    const d = distToStart(route, p), fresh = Date.now() - p.t <= 5000;
+    const d = distToStart(rt, p), fresh = Date.now() - p.t <= 5000;
     const line = d <= C.LAUNCH_ONLINE_M, still = speedKmh !== null && speedKmh <= C.LAUNCH_STILL_KMH, gps = p.acc <= C.LAUNCH_ACC_M && fresh;
     return {
       ok: line && still && gps,
@@ -246,6 +248,26 @@ STR.launch = (function () {
     return { cancel() { dead = true; timers.forEach(clearTimeout); } };
   }
 
+  // Отсчёт к заранее заданному моменту «зелёный» (местное время, мс): так огни у всех участников заезда с другом
+  // загораются одновременно, даже если стили светофора разные: у каждого стиля последний кадр и есть «зелёный».
+  function runSeqAt(style, goLocal, onGo) {
+    const tl = TL[style], body = $('loBody'), timers = [];
+    const goEv = tl.events.find(e => e.go), t0 = goLocal - goEv.at;
+    let dead = false;
+    tl.build(body);
+    $('launchOverlay').classList.remove('go', 'bad'); $('launchOverlay').classList.add('open');
+    tl.events.forEach(e => {
+      const at = t0 + e.at;
+      timers.push(setTimeout(() => {
+        if (dead) return;
+        tl.show(body, e.k);
+        if (!e.quiet && at >= Date.now() - 80) feedback(!!e.go);   // опоздавшие кадры показываем без звука
+        if (e.go) onGo(Date.now() - at);
+      }, Math.max(0, at - Date.now())));
+    });
+    return { cancel() { dead = true; timers.forEach(clearTimeout); } };
+  }
+
   function showGoFlash() {
     const o = $('launchOverlay');
     o.classList.add('go');
@@ -276,6 +298,7 @@ STR.launch = (function () {
   }
 
   function fail(text) {                                // сбой отсчёта: возвращаемся к подготовке
+    if (rideCb) { const cb = rideCb; rideEnd(); cb.onCancel(text); return; }
     if (seq) { seq.cancel(); seq = null; }
     $('launchOverlay').classList.remove('open', 'go', 'bad');
     U.setStatus(text);
@@ -286,6 +309,14 @@ STR.launch = (function () {
   function falseStart() {
     if (seq) { seq.cancel(); seq = null; }
     state = 'false';
+    if (rideCb) {                                      // заезд с другом: отсчёт срывается у всех (сообщает ride.js)
+      try { if (cfg.haptic) STR.tg.HapticFeedback.notificationOccurred('error'); } catch (e) {}
+      const o = $('launchOverlay'); o.classList.remove('go'); o.classList.add('open', 'bad');
+      $('loBody').innerHTML = '<div class="lo-bad">Фальстарт</div>';
+      $('loBtns').innerHTML = '<button class="alt" data-act="rideClose">Закрыть</button>';
+      const cb = rideCb; rideCb = null; cb.onFalse();
+      return;
+    }
     try { if (cfg.haptic) STR.tg.HapticFeedback.notificationOccurred('error'); } catch (e) {}
     const o = $('launchOverlay'); o.classList.remove('go'); o.classList.add('open', 'bad');
     $('loBody').innerHTML = `<div class="lo-bad">Фальстарт</div><div class="lo-sub">Вы тронулись до зелёного.<br>Вернитесь на линию и повторите.</div>`;
@@ -305,6 +336,49 @@ STR.launch = (function () {
   }
   // Кадр для превью в настройках
   function drawPreview(el, style) { const tl = TL[style]; tl.build(el); tl.show(el, tl.previewK); const c = el.querySelector('.lo-cap'); if (c) c.textContent = ''; }
+
+  // ---------- Заезд с другом (js/ride.js) ----------
+  // Общий светофор: ride.js присылает момент «зелёный» (местное время), здесь только отсчёт, фальстарт и запуск секундомера.
+  function rideEnd() {
+    if (seq) { seq.cancel(); seq = null; }
+    clearTimeout(closeTimer);
+    const o = $('launchOverlay'); o.classList.remove('open', 'go', 'bad', 'nocap');
+    state = 'idle'; route = null; rideCb = null;
+  }
+  function rideCountdown(pr, goLocal, cb) {
+    if (state !== 'idle') return false;
+    const pts = recent.slice(-3), src = pts.length ? pts : (last ? [last] : []);
+    if (!src.length) return false;
+    audioInit();
+    P0 = { lat: src.reduce((a, p) => a + p.lat, 0) / src.length, lon: src.reduce((a, p) => a + p.lon, 0) / src.length };
+    route = pr; rideCb = cb; state = 'countdown';
+    if (STR.hud) STR.hud.auto();
+    $('launchOverlay').classList.add('nocap');          // только огни, без подписей
+    $('loBtns').innerHTML = '<button class="alt" data-act="rideAbort">Отмена</button>';
+    seq = runSeqAt(cfg.style, goLocal, late => {
+      seq = null;
+      if (late > 400) { const c = rideCb; rideEnd(); if (c) c.onCancel('late'); return; }
+      const ok = STR.run.startStanding(pr.id, goLocal);   // секундомер идёт от общего «зелёного»
+      const c = rideCb;
+      state = 'idle'; route = null; rideCb = null;
+      $('launchOverlay').classList.remove('nocap');
+      if (!ok) U.setStatus('Не удалось запустить заезд. Проверьте GPS.');
+      showGoFlash();
+      if (c) c.onGo(ok);
+    });
+    return true;
+  }
+  // Уехали от линии старта или тронулись (нужно, чтобы снять готовность; слабый GPS сам по себе готовность не снимает)
+  function rideMoved(pr) {
+    if (!last) return false;
+    return distToStart(pr, last) > C.LAUNCH_ONLINE_M + 15 || (speedKmh !== null && speedKmh > 8);
+  }
+  // Первое, что не так для готовности (или null, если всё хорошо)
+  function rideCheck(pr) {
+    const c = checks(pr);
+    if (c.ok) return null;
+    return !c.line.ok ? c.line.t : (!c.still.ok ? c.still.t : c.gps.t);
+  }
 
   // ---------- Поток GPS-точек (из gps.js) ----------
   function onFix(p) {
@@ -334,7 +408,7 @@ STR.launch = (function () {
       const pr = prepared.find(x => x.id === id);
       if (!pr || distToStart(pr, p) > 150) delete dismissed[id];
     }
-    const blocked = !cfg.suggest || STR.run.isActive() || STR.run.isDone() || STR.gps.isRecording() || (STR.builder && STR.builder.isActive());
+    const blocked = !cfg.suggest || STR.run.isActive() || STR.run.isDone() || STR.gps.isRecording() || (STR.builder && STR.builder.isActive()) || (STR.ride && STR.ride.active());
     const slow = speedKmh !== null && speedKmh < C.LAUNCH_SUGGEST_KMH;
     const near = blocked || p.acc > 30 ? [] : nearList(p, C.LAUNCH_SUGGEST_M);
     const list = near.filter(x => {
@@ -376,6 +450,8 @@ STR.launch = (function () {
     else if (act === 'ready') ready();
     else if (act === 'cancel') leave();
     else if (act === 'abort') fail('Отсчёт отменён.');
+    else if (act === 'rideAbort') { const c = rideCb; rideEnd(); if (c) c.onCancel('cancel'); }
+    else if (act === 'rideClose') rideEnd();
     else if (act === 'retry') { $('launchOverlay').classList.remove('open', 'bad'); state = 'prepare'; renderPrepare(); clearInterval(prepTimer); prepTimer = setInterval(refreshPrepare, 1000); }
     else if (act === 'abort2') leave();
     else if (act === 'demoStop') { if (seq) { seq.cancel(); seq = null; } clearTimeout(closeTimer); $('launchOverlay').classList.remove('open', 'go'); state = 'idle'; }
@@ -389,7 +465,7 @@ STR.launch = (function () {
   });
 
   return {
-    onFix, busy, choose, demo, drawPreview, pill: () => pillTick(last),
+    onFix, busy, choose, demo, rideCountdown, rideCancel: rideEnd, rideCheck, rideMoved, drawPreview, pill: () => pillTick(last),
     styles: STYLES, hints: Object.fromEntries(Object.keys(TL).map(k => [k, TL[k].hint])),
     cfg: () => Object.assign({}, cfg),
     set(k, v) { cfg[k] = v; save(); if (k === 'suggest' && !v) hideCard(); },

@@ -223,6 +223,7 @@ STR.share = (function () {
     const p = startParam(); let m;
     if (!p) return;
     if ((m = /^p_(\d{1,9})$/.exec(p))) { STR.profile.openOther(Number(m[1]), ''); return; }
+    if ((m = /^d_([A-Za-z0-9]{6})$/.exec(p))) { STR.ride.join(m[1].toUpperCase()); return; }   // приглашение на заезд с другом (js/ride.js)
     if ((m = /^r_([A-Za-z0-9_-]+?)(?:__p(\d{1,9}))?$/.exec(p))) {
       const r = STR.api.getRoutes().find(x => String(x.id) === m[1]);
       if (!r) { U.setStatus('Эта трасса недоступна: возможно, её удалили.'); return; }
@@ -240,5 +241,7 @@ STR.share = (function () {
   $('shNick').addEventListener('change', e => { S.nick = e.target.checked; wr(KEY, S); draw(); });
   $('shViewerClose').addEventListener('click', () => $('shViewer').classList.remove('open'));
 
-  return { open, close, isOpen, handleStart, shareProfile, startParam };
+  // Ссылка на произвольный параметр (для приглашения на заезд); '' если имя бота неизвестно
+  async function inviteLink(param) { await resolveBot(); return link(param); }
+  return { open, close, isOpen, handleStart, shareProfile, startParam, inviteLink };
 })();

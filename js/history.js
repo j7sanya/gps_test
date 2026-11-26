@@ -113,7 +113,7 @@ STR.history = (function () {
     if (r.valid === false) return '<span class="tag t-no">не засчитан</span>';
     if (r.record) return '<span class="tag t-rec">рекорд</span>';
     const rec = STR.api.getRecord(r.routeId, r.start === 'stand' ? 'stand' : 'roll');
-    if (rec && rec.time) { const d = r.time - rec.time; if (d > 0.005) return `<span class="tag t-bad">+${d.toFixed(2).replace('.', ',')}</span>`; }
+    if (rec && rec.time) { const d = r.time - rec.time; if (d > 0.005) return `<span class="tag t-bad">+${d.toFixed(2)}</span>`; }
     return '';
   }
   const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 17l-5.2 2.8 1-5.9L3.5 9.8l5.9-.8z"/></svg>';

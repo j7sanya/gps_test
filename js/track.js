@@ -30,6 +30,7 @@ STR.track = (function () {
     const has = m => STR.api.getRecord(r.id, m) || STR.api.getMyRank(r.id, m) || STR.api.getBoard(r.id, m).length;
     tab = has('roll') || !has('stand') ? 'roll' : 'stand';
     head(); render();
+    $('tcInvite').style.display = STR.api.serverOn() && !String(r.id).startsWith('local-') ? '' : 'none';   // с друзьями только на официальных и публичных трассах
     $('trackOverlay').classList.add('open');
     $('tcScroll').scrollTop = 0;
     bb(false, handlers && handlers.close); bb(true, back);
@@ -89,7 +90,7 @@ STR.track = (function () {
     box.textContent = '';
 
     const seg = el('tc-seg');
-    [['roll', '🏁 С хода'], ['stand', '🚦 С места']].forEach(([k, t]) => {
+    [['roll', 'С хода'], ['stand', 'С места']].forEach(([k, t]) => {
       const b = el(tab === k ? 'on' : '', t);
       b.onclick = () => { tab = k; render(); };
       seg.appendChild(b);
@@ -134,8 +135,8 @@ STR.track = (function () {
     });
 
     box.appendChild(el('tc-note', 'С хода — время от пересечения линии старта. С места — от сигнала светофора. Таблицы отдельные.'));
-    if (r.local || r.mine || (r.public && STR.api.isAdmin())) {
-      const d = el('tc-del', r.public && !r.mine ? 'Удалить трассу (админ)' : 'Удалить трассу');
+    if (r.local || r.mine) {
+      const d = el('tc-del', 'Удалить трассу');
       d.onclick = () => handlers && handlers.remove(r, back);
       box.appendChild(d);
     }
@@ -144,6 +145,7 @@ STR.track = (function () {
 
   // ---------- Кнопки ----------
   $('tcBack').addEventListener('click', back);
+  $('tcInvite').addEventListener('click', () => { const r = cur; if (!r) return; closeAll(); STR.ride.create(r); });
   $('tcStand').addEventListener('click', () => { const r = cur; if (!r) return; closeAll(); STR.launch.choose(r.id, true); });
   $('tcRoll').addEventListener('click', () => {
     const r = cur; if (!r) return;

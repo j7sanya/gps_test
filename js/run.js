@@ -117,10 +117,23 @@ STR.run = (function () {
     $('runBanner').classList.add('open');
     $('runBanner').classList.remove('bad');
     $('runBanner').classList.remove('done');
+    setDelta(null);
     $('runName').textContent = title;
     $('runBtn').textContent = 'Отменить заезд';
   }
-  function hideBanner() { $('runBanner').classList.remove('open'); $('runBanner').classList.remove('done'); }
+  // Отставание от рекорда рядом со временем: красный «+», зелёный «−»; цвет полоски слева совпадает
+  function fmtDelta(d) {
+    const a = Math.abs(d), s = a >= 60 ? Math.floor(a / 60) + ':' + (a % 60 < 10 ? '0' : '') + (a % 60).toFixed(2) : a.toFixed(2);
+    return (d > 0.004 ? '+' : d < -0.004 ? '\u2212' : '') + s;
+  }
+  function setDelta(d) {
+    const b = $('runBanner'), el = $('runDelta');
+    if (d === null || d === undefined || !isFinite(d)) { el.textContent = ''; b.classList.remove('behind', 'ahead'); return; }
+    el.textContent = fmtDelta(d);
+    el.classList.toggle('long', el.textContent.length > 5);   // «−3:49.78» мельче, чтобы влезало рядом с длинным временем
+    b.classList.toggle('behind', d > 0.004); b.classList.toggle('ahead', d <= 0.004);
+  }
+  function hideBanner() { setDelta(null); $('runBanner').classList.remove('open'); $('runBanner').classList.remove('done'); }
 
   function tick() {
     if (!run) return;
@@ -128,6 +141,8 @@ STR.run = (function () {
     $('runTime').textContent = U.fmtPrecise((now - run.t0) / 1000);
     if (now - lastPanelT > 250) {
       lastPanelT = now; STR.ui.render(run.stats);   // время в нижней панели идёт плавно
+      const rec = run.invalid ? null : STR.api.getRecord(run.pr.id, run.sm), fr = run.progress / run.pr.total;
+      setDelta(rec && fr > 0.03 ? (now - run.t0) / 1000 - rec.time * fr : null);   // примерно: по доле пройденной трассы
       if (STR.signs) STR.signs.update();            // знаки поворотов: расстояние тоже идёт плавно
     }
     rafId = requestAnimationFrame(tick);
@@ -140,8 +155,8 @@ STR.run = (function () {
   function updateInfo() {
     const pct = Math.min(100, Math.round(run.progress / run.pr.total * 100));
     $('runInfo').textContent = run.invalid
-      ? `⚠️ Рекорд не засчитается: ${run.reason}\nПройдено ${pct}%`
-      : `✅ По трассе · пройдено ${pct}%`;
+      ? `Рекорд не засчитается: ${run.reason}\nПройдено ${pct}%`
+      : `Пройдено ${pct}%`;
     $('runBanner').classList.toggle('bad', run.invalid);
   }
 
@@ -263,7 +278,7 @@ STR.run = (function () {
       info = `Рекорд не засчитан: ${run.reason}.`;
     } else if (STR.api.submitRecord(pr.id, { time, avgKmh: avg, date: Date.now() }, sm)) {
       isRecord = true;
-      info = prev ? `🏆 Новый рекорд (${smText})! Лучше на ${(prev.time - time).toFixed(2)} с` : `🏆 Первый рекорд ${smText} на этой трассе!`;
+      info = prev ? `Новый рекорд (${smText})! Лучше на ${(prev.time - time).toFixed(2)} с` : `Первый рекорд ${smText} на этой трассе!`;
     } else {
       info = `Рекорд ${smText}: ${U.fmtPrecise(prev.time)} (вы медленнее на ${(time - prev.time).toFixed(2)} с)`;
     }
@@ -291,14 +306,16 @@ STR.run = (function () {
     cooldownUntil = t1 + C.RUN_COOLDOWN_S * 1000;
     $('runBanner').classList.toggle('bad', bad);
     $('runBanner').classList.toggle('done', !bad);   // кнопка «Поделиться заездом» — только у засчитанного заезда
-    $('runName').textContent = '🏁 Финиш · ' + pr.name;
+    $('runName').textContent = 'Финиш · ' + pr.name;
     $('runTime').textContent = U.fmtPrecise(time);
+    setDelta(!bad && prev ? time - prev.time : null);   // итог: насколько быстрее/медленнее рекорда
     $('runInfo').textContent = `${info}\nСредняя скорость: ${Math.round(avg)} км/ч`;
     $('runBtn').textContent = 'Закрыть';
     if (STR.gps.releaseScreen) STR.gps.releaseScreen();
     U.setStatus(`Финиш! Время: ${U.fmtPrecise(time)}`);
     if (isRecord) STR.api.sendRecord(pr.id, { time, avgKmh: avg }, sm);   // общий рекорд на сервер (если подключён)
     if (isRecord && STR.confetti) STR.confetti.fire();   // новый рекорд — конфетти
+    if (STR.ride) STR.ride.onRunEnd({ time, ok: !bad });   // заезд с другом: отправляем результат
   }
 
   function abort(text) {
@@ -308,6 +325,7 @@ STR.run = (function () {
 
   // Отмена активного заезда (или закрытие окна результата)
   function cancel() {
+    const wasRunning = !!run;
     stopTick();
     run = null;
     if (STR.signs) { STR.signs.reset(); STR.signs.update(); }
@@ -317,6 +335,7 @@ STR.run = (function () {
     STR.map.clearRoute();
     if (STR.gps.releaseScreen) STR.gps.releaseScreen();
     if (!STR.gps.isRecording()) STR.ui.clearStats();   // цифры заезда убираем из панели
+    if (wasRunning && STR.ride) STR.ride.onRunEnd(null);   // заезд с другом: сход с дистанции
   }
 
   // ---------- Поток GPS-точек ----------
@@ -460,5 +479,5 @@ STR.run = (function () {
     return Math.round(Math.min(pad, mp.clientHeight * 0.62));   // но не больше 62% карты
   }
 
-  return { getLive, getNextTurns, hudTopPad, refresh, onFix, cancel, startStanding, arm, armed, getPrepared, isActive: () => mode === 'running', isDone: () => mode === 'done' };
+  return { lastMeta: () => lastMeta, getLive, getNextTurns, hudTopPad, refresh, onFix, cancel, startStanding, arm, armed, getPrepared, isActive: () => mode === 'running', isDone: () => mode === 'done' };
 })();
