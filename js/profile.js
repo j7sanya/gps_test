@@ -1,5 +1,5 @@
 // ============================================================
-// profile.js — окно «👤 Профиль»: аватар, ник, свой номер (ID), статус, итоги,
+// profile.js — окно «Профиль» (v48, вариант А): аватар по центру, ник, номер (ID), статус, плашка цифр,
 // «Мой гараж» (пока пустой) и личная статистика.
 // Данные: STR.api (профиль с сервера + история заездов на этом телефоне).
 // ============================================================
@@ -53,6 +53,65 @@ STR.profile = (function () {
   let editingNick = false;   // редактируется ник
   let nickError = '';
 
+  // ----- Мелкие кирпичики оформления (вариант А: по центру, плашка цифр, плоские списки) -----
+  const PEN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
+  const html = (cls, h, tag) => { const e = el(cls, undefined, tag); e.innerHTML = h; return e; };
+
+  // Аватар: фото или первая буква ника; у своего профиля — значок карандаша (нажатие: выбрать фото)
+  function avatar(nick, url, editable) {
+    const ava = el('pf-ava');
+    const fallback = () => { ava.textContent = (nick || '?')[0].toUpperCase(); };
+    if (url) {
+      const img = document.createElement('img');
+      img.src = url; img.alt = '';
+      img.onerror = () => { img.remove(); fallback(); };
+      ava.appendChild(img);
+    } else fallback();
+    const wrap = el('pf-ava-wrap');
+    wrap.appendChild(ava);
+    if (editable) {
+      wrap.appendChild(html('pf-ava-ed', PEN.replace('width="16" height="16"', 'width="15" height="15"')));
+      wrap.onclick = () => { if (nick) openAvatarSheet(); else U.setStatus('Сначала задайте ник.'); };
+    } else wrap.style.cursor = 'default';
+    return wrap;
+  }
+  // Плашка из трёх цифр: [[значение, подпись, золотым?], …]
+  function strip(items) {
+    const s = el('pf-tiles');
+    items.forEach(([n, label, gold]) => {
+      const t = el('pf-tile');
+      t.appendChild(el(gold ? 'gold' : '', String(n), 'b'));
+      t.appendChild(el('', label, 'span'));
+      s.appendChild(t);
+    });
+    return s;
+  }
+  const sec = text => el('pf-sec', text);
+  // Плоский список: [{ label, sub, value, unit, note, gold, soon }]
+  function rows(list) {
+    const box = el('pf-list');
+    list.forEach(x => {
+      const r = el('pf-row');
+      const l = el('', undefined, 'span'); l.appendChild(document.createTextNode(x.label));
+      if (x.sub) l.appendChild(el('sub', x.sub, 'small'));
+      r.appendChild(l);
+      if (x.soon) r.appendChild(el('pf-soon', x.soon, 'span'));
+      else {
+        const b = el('', x.value, 'b');
+        if (x.unit) b.appendChild(el('', ' ' + x.unit, 'small'));
+        if (x.note) b.appendChild(el(x.gold ? 'gold' : '', '  ' + x.note, 'small'));
+        r.appendChild(b);
+      }
+      box.appendChild(r);
+    });
+    return box;
+  }
+  function shareBtn(num, nick) {
+    const sb = el('pf-share', 'Поделиться профилем', 'button');
+    sb.onclick = () => STR.share.shareProfile(num, nick);
+    return sb;
+  }
+
   function render() {
     if (viewing) return renderOther();
     const box = $('profileBody'); box.textContent = '';
@@ -61,63 +120,33 @@ STR.profile = (function () {
 
     // ----- Шапка: аватар, ник, ID, статус -----
     const top = el('pf-top');
-    const ava = el('pf-ava');
-    const fallback = () => { ava.textContent = (nick || '?')[0].toUpperCase(); };
-    if (me && me.avatar_url) {
-      const img = document.createElement('img');
-      img.src = me.avatar_url; img.alt = '';
-      img.onerror = () => { img.remove(); fallback(); };
-      ava.appendChild(img);
-    } else fallback();                          // без аватара: первая буква ника
-    const wrap = el('pf-ava-wrap');             // нажатие на аватар: выбрать фото или убрать
-    wrap.append(ava, el('pf-ava-ed', '✎'));
-    wrap.onclick = () => { if (nick) openAvatarSheet(); else U.setStatus('Сначала задайте ник.'); };
-
+    top.appendChild(avatar(nick, me && me.avatar_url, true));
     const info = el('pf-info');
     info.appendChild(nickRow(nick));
-    info.appendChild(el('pf-id', me && me.num ? 'ID: ' + me.num : (nick ? 'ID: —' : 'Профиль не загружен')));
+    info.appendChild(el('pf-id', me && me.num ? 'ID ' + me.num : (nick ? 'ID —' : 'Профиль не загружен')));
     info.appendChild(bioRow());
     if (!nick && STR.api.getMeError()) info.appendChild(el('pf-id', 'Причина: ' + STR.api.getMeError()));
-    top.append(wrap, info);
+    top.appendChild(info);
     box.appendChild(top);
 
-    // ----- Три плитки -----
+    // ----- Плашка из трёх цифр -----
     const st = STR.api.getStats();
-    const tiles = el('pf-tiles');
-    [['🏁', st.runs, 'Заездов'], ['🏆', st.records, 'Рекордов'], ['🥇', STR.api.getFirstPlaces(), 'Первых мест']].forEach(([ic, n, label]) => {
-      const t = el('pf-tile'); t.appendChild(el('', ic, 'i')); t.appendChild(el('', String(n), 'b')); t.appendChild(el('', label, 'span'));
-      tiles.appendChild(t);
-    });
-    box.appendChild(tiles);
-
-    if (me && me.num) {   // ссылка на свой профиль в чат
-      const sb = el('pf-share', '🔗 Поделиться профилем', 'button');
-      sb.onclick = () => STR.share.shareProfile(me.num, nick);
-      box.appendChild(sb);
-    }
-
-    // ----- Мой гараж (пока пусто) -----
-    const garage = el('pf-card pf-garage');
-    garage.appendChild(el('ico', '🚗'));
-    const gt = el(); gt.appendChild(el('', 'Мой гараж', 'b')); gt.appendChild(el('', 'Здесь появятся ваши автомобили. Скоро!', 'p'));
-    garage.appendChild(gt);
-    box.appendChild(garage);
+    box.appendChild(strip([[st.runs, 'Заездов'], [st.records, 'Рекордов'], [STR.api.getFirstPlaces(), 'Первых мест', true]]));
+    if (me && me.num) box.appendChild(shareBtn(me.num, nick));   // ссылка на свой профиль в чат
 
     // ----- Личная статистика -----
-    const stats = el('pf-card');
-    stats.appendChild(el('', '📊 Личная статистика', 'h3'));
-    const row = (label, value, unit) => {
-      const r = el('pf-row'); r.appendChild(el('', label, 'span'));
-      const b = el('', value, 'b'); if (unit) b.appendChild(el('', ' ' + unit, 'small'));
-      r.appendChild(b); stats.appendChild(r);
-    };
-    row('Средняя скорость', st.runs ? String(Math.round(st.avgKmh)) : '—', st.runs ? 'км/ч' : '');
-    row('Максимальная скорость', st.runs ? String(Math.round(st.maxKmh)) : '—', st.runs ? 'км/ч' : '');
-    row('Лучшая средняя на трассе', st.runs ? String(Math.round(st.bestAvg)) : '—', st.runs ? 'км/ч' : '');
-    row('Общий пробег в заездах', st.km.toFixed(1), 'км');
-    box.appendChild(stats);
+    box.appendChild(sec('Статистика'));
+    const has = st.runs > 0;
+    box.appendChild(rows([
+      { label: 'Средняя скорость', value: has ? String(Math.round(st.avgKmh)) : '—', unit: has ? 'км/ч' : '' },
+      { label: 'Максимальная скорость', value: has ? String(Math.round(st.maxKmh)) : '—', unit: has ? 'км/ч' : '' },
+      { label: 'Лучшая средняя на трассе', value: has ? String(Math.round(st.bestAvg)) : '—', unit: has ? 'км/ч' : '' },
+      { label: 'Общий пробег в заездах', value: st.km.toFixed(1), unit: 'км' }
+    ]));
 
-    box.appendChild(el('pf-free'));   // свободное место под будущий рейтинг
+    // ----- Мой гараж (пока пусто) -----
+    box.appendChild(sec('Гараж'));
+    box.appendChild(rows([{ label: 'Автомобили', soon: 'Скоро' }]));
   }
 
   // ----- Чужой профиль: только публичное (ник, номер, аватар, статус и результаты в таблицах) -----
@@ -127,59 +156,31 @@ STR.profile = (function () {
     const nick = (d && d.nick) || v.nick || 'Игрок';
 
     const top = el('pf-top');
-    const ava = el('pf-ava');
-    const fallback = () => { ava.textContent = nick[0].toUpperCase(); };
-    if (d && d.avatar_url) {
-      const img = document.createElement('img');
-      img.src = d.avatar_url; img.alt = '';
-      img.onerror = () => { img.remove(); fallback(); };
-      ava.appendChild(img);
-    } else fallback();
-
+    top.appendChild(avatar(nick, d && d.avatar_url, false));
     const info = el('pf-info');
     info.appendChild(el('pf-nick', nick));
-    info.appendChild(el('pf-id', d && d.num ? 'ID: ' + d.num : (v.loaded ? 'ID: —' : 'Загружаю…')));
+    info.appendChild(el('pf-id', d && d.num ? 'ID ' + d.num : (v.loaded ? 'ID —' : 'Загружаю…')));
     const bio = el('pf-bio');
     if (d && d.bio) bio.appendChild(el('', d.bio, 'span'));
     info.appendChild(bio);
-    top.append(ava, info);
+    top.appendChild(info);
     box.appendChild(top);
 
     const results = STR.api.getPlayerResults(v.num);
     const firsts = results.filter(r => r.rank === 1).length;
-    const tiles = el('pf-tiles');
-    [['🏆', results.length, 'Рекордов'], ['🥇', firsts, 'Первых мест'], ['🗺️', STR.api.countRoutesBy(nick), 'Своих трасс']].forEach(([ic, n, label]) => {
-      const t = el('pf-tile'); t.appendChild(el('', ic, 'i')); t.appendChild(el('', String(n), 'b')); t.appendChild(el('', label, 'span'));
-      tiles.appendChild(t);
-    });
-    box.appendChild(tiles);
-
-    if (v.num) {
-      const sb = el('pf-share', '🔗 Поделиться профилем', 'button');
-      sb.onclick = () => STR.share.shareProfile(v.num, nick);
-      box.appendChild(sb);
-    }
-
-    const garage = el('pf-card pf-garage');
-    garage.appendChild(el('ico', '🚗'));
-    const gt = el(); gt.appendChild(el('', 'Гараж', 'b')); gt.appendChild(el('', 'Здесь будут автомобили игрока. Скоро!', 'p'));
-    garage.appendChild(gt);
-    box.appendChild(garage);
+    box.appendChild(strip([[results.length, 'Рекордов'], [firsts, 'Первых мест', true], [STR.api.countRoutesBy(nick), 'Своих трасс']]));
+    if (v.num) box.appendChild(shareBtn(v.num, nick));
 
     // Результаты на трассах
-    const card = el('pf-card');
-    card.appendChild(el('', '🏁 Результаты на трассах', 'h3'));
-    if (!results.length) card.appendChild(el('pf-id', v.loaded ? 'Пока нет рекордов.' : 'Загружаю…'));
-    results.forEach(r => {
-      const row = el('pf-row');
-      row.appendChild(el('', r.routeName + (r.mode === 'stand' ? ' · 🚦 с места' : ' · 🏁 с хода'), 'span'));
-      const b = el('', U.fmtPrecise(r.time), 'b');
-      b.appendChild(el('', `  #${r.rank} из ${r.total}`, 'small'));
-      row.appendChild(b);
-      card.appendChild(row);
-    });
-    box.appendChild(card);
-    box.appendChild(el('pf-free'));
+    box.appendChild(sec('Результаты на трассах'));
+    if (!results.length) box.appendChild(rows([{ label: v.loaded ? 'Пока нет рекордов' : 'Загружаю…', soon: ' ' }]));
+    else box.appendChild(rows(results.map(r => ({
+      label: r.routeName, sub: r.mode === 'stand' ? 'с места' : 'с хода',
+      value: U.fmtPrecise(r.time), note: `#${r.rank} из ${r.total}`, gold: r.rank === 1
+    }))));
+
+    box.appendChild(sec('Гараж'));
+    box.appendChild(rows([{ label: 'Автомобили', soon: 'Скоро' }]));
   }
 
   // ----- Ник: показ и правка на месте -----
@@ -219,7 +220,7 @@ STR.profile = (function () {
       setTimeout(() => input.focus(), 0);
     } else {
       row.appendChild(el('pf-nick', nick || 'Без ника'));
-      const pen = el('', '✎', 'button'); pen.title = 'Изменить ник';
+      const pen = html('', PEN, 'button'); pen.title = 'Изменить ник';
       pen.onclick = () => { editingNick = true; nickError = ''; render(); };
       row.appendChild(pen);
     }
@@ -280,7 +281,7 @@ STR.profile = (function () {
       setTimeout(() => input.focus(), 0);
     } else {
       wrap.appendChild(el(text ? '' : 'none', text || 'Добавьте статус', 'span'));
-      const pen = el('', '✎', 'button'); pen.title = 'Изменить статус';
+      const pen = html('', PEN, 'button'); pen.title = 'Изменить статус';
       pen.onclick = () => { editing = true; render(); };
       wrap.appendChild(pen);
     }

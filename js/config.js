@@ -6,7 +6,7 @@ window.STR = window.STR || {};   // STR — общий «ящик» для вс�
 
 STR.config = {
   // --- Версия (меняйте вместе с ?v=... в index.html, чтобы телефон не показывал старый кэш) ---
-  VERSION: '47',
+  VERSION: '48',
 
   // --- Поддержка: имя бота поддержки в Telegram (без @). Кнопка «Поддержка» в меню открывает этого бота ---
   SUPPORT_BOT: 'STRaceSupport_bot',
@@ -16,8 +16,8 @@ STR.config = {
   BOT_USERNAME: '',
   // 'start' — ссылка t.me/бот?start=… (бот отвечает кнопкой «Открыть»; работает всегда),
   // 'app'   — прямая ссылка t.me/бот/приложение?startapp=… (нужно создать приложение в BotFather: /newapp, имя впишите в APP_NAME)
-  LINK_MODE: 'app',
-  APP_NAME: 'strace',
+  LINK_MODE: 'start',
+  APP_NAME: '',
 
   // --- Фильтрация GPS (см. gps.js) ---
   MAX_ACCURACY_M: 30,       // точки с погрешностью больше 30 м отбрасываем

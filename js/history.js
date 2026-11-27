@@ -100,6 +100,26 @@ STR.history = (function () {
     }
     return out;
   }
+  // Полоса скорости для карточки заезда: те же цвета, что на тепловой карте (синий → красный)
+  const heatCache = new Map();
+  function heatBar(id, raw) {
+    if (heatCache.has(id)) return heatCache.get(id);
+    let g = '';
+    try {
+      const pts = dec(raw);
+      if (pts.length > 1) {
+        const { sm, vmax } = prep(pts), n = Math.min(28, pts.length), stops = [];
+        for (let k = 0; k < n; k++) {
+          const i = Math.round(k * (pts.length - 1) / (n - 1));
+          stops.push(`${color(sm[i] / vmax)} ${(k / (n - 1) * 100).toFixed(1)}%`);
+        }
+        g = `linear-gradient(90deg,${stops.join(',')})`;
+      }
+    } catch (e) {}
+    heatCache.set(id, g);
+    return g;
+  }
+
   // ---------- Оформление ----------
   function when(ts) {
     const d = new Date(ts), now = new Date(), hm = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
@@ -145,7 +165,7 @@ STR.history = (function () {
     if (routeFilter) rows = rows.filter(r => String(r.routeId) === routeFilter);
 
     const tr = readTracks(), pins = all.filter(r => r.star).length;
-    $('hiNote').textContent = `Последние ${LIMIT} и закреплённые · хранятся на этом телефоне` + (pins ? ` · закреплено ${pins}/${PIN_MAX}` : '');
+    const hint = `Последние ${LIMIT} и закреплённые хранятся на этом телефоне` + (pins ? ` · закреплено ${pins}/${PIN_MAX}` : '');
     const box = $('hiList'); box.innerHTML = '';
     if (!rows.length) {
       box.innerHTML = `<div class="none">${all.length ? 'По этому фильтру ничего нет.' : 'Пока нет заездов.<br>Проедьте любую трассу — она появится здесь.'}</div>`;
@@ -155,17 +175,19 @@ STR.history = (function () {
     rows.forEach(r => {
       const dl = dayLabel(r.date);
       if (dl !== lastDay) { lastDay = dl; const h = document.createElement('div'); h.className = 'hi-day'; h.textContent = dl; box.appendChild(h); }
-      const id = idOf(r), has = !!tr[id], el = document.createElement('div');
-      el.className = 'hr';
-      el.innerHTML = `<div class="hr-t">${U.fmtPrecise(r.time)}</div>
-        <div class="hr-m"><div class="hr-n">${esc(r.routeName)}</div>
-        <div class="hr-s">${hm(r.date)} · ${has ? `${Math.round(r.avgKmh)} км/ч ср. · ${Math.round(r.maxKmh)} макс.` : 'без карты'}</div></div>
-        <div class="hr-r">${tag(r)}</div>
-        <button class="hi-star${r.star ? ' on' : ''}" aria-label="Закрепить">${STAR}</button>`;
+      const id = idOf(r), raw = tr[id], bar = raw ? heatBar(id, raw) : '', el = document.createElement('div');
+      el.className = 'hc' + (r.valid === false ? ' no' : '');
+      el.innerHTML = `<div class="hc-top"><div class="hc-t">${U.fmtPrecise(r.time)}</div>
+        <div class="hc-r">${tag(r)}</div>
+        <button class="hi-star${r.star ? ' on' : ''}" aria-label="Закрепить">${STAR}</button></div>
+        <div class="hc-n">${esc(r.routeName)}</div>
+        ${bar ? `<div class="hc-heat" style="background:${bar}"></div>` : ''}
+        <div class="hc-f"><span>${hm(r.date)}</span><span>${raw ? `${Math.round(r.avgKmh)} ср. · ${Math.round(r.maxKmh)} макс. км/ч` : 'без карты'}</span></div>`;
       el.querySelector('.hi-star').addEventListener('click', e => { e.stopPropagation(); toggleStar(r); });
       el.addEventListener('click', () => openRun(r));
       box.appendChild(el);
     });
+    const hn = document.createElement('div'); hn.className = 'hi-hint'; hn.textContent = hint; box.appendChild(hn);
   }
 
   function toggleStar(r) {
