@@ -183,11 +183,12 @@ button.stop {
 #runInfo { font-size: max(11px, calc(12px * var(--k))); margin-top: 2px; white-space: pre-line; line-height: 1.35; }
 #runBanner.behind { border-left-color: var(--bad); }
 #runBanner.ahead { border-left-color: var(--ok); }
-.rb-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-#runDelta { font: 800 max(18px, calc(24px * var(--k))) var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
-#runDelta.long { font-size: max(14px, calc(17px * var(--k))); }
-#runBanner.behind #runDelta { color: var(--bad); }
-#runBanner.ahead #runDelta { color: var(--ok); }
+.rb-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -3px 0 -2px; }
+.rb-top #runName { min-width: 0; }
+#runDelta { font: 800 max(18px, calc(24px * var(--k))) var(--mono); line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; padding: 1px 12px; border-radius: 999px; flex: none; }
+#runDelta:empty { display: none; }
+#runBanner.behind #runDelta { color: var(--bad); background: rgba(255,77,90,.14); }
+#runBanner.ahead #runDelta { color: var(--ok); background: rgba(34,211,107,.14); }
 #runBanner.bad { border-left-color: var(--warn); }
 #runBanner.bad #runInfo { color: var(--warn); }
 #runBtn {

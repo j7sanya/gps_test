@@ -130,7 +130,6 @@ STR.run = (function () {
     const b = $('runBanner'), el = $('runDelta');
     if (d === null || d === undefined || !isFinite(d)) { el.textContent = ''; b.classList.remove('behind', 'ahead'); return; }
     el.textContent = fmtDelta(d);
-    el.classList.toggle('long', el.textContent.length > 5);   // «−3:49.78» мельче, чтобы влезало рядом с длинным временем
     b.classList.toggle('behind', d > 0.004); b.classList.toggle('ahead', d <= 0.004);
   }
   function hideBanner() { setDelta(null); $('runBanner').classList.remove('open'); $('runBanner').classList.remove('done'); }

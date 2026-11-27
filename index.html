@@ -12,9 +12,9 @@
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
-<!-- Оформление. ?v=48 — номер версии: меняйте его (и VERSION в js/config.js) после обновлений,
+<!-- Оформление. ?v=49 — номер версии: меняйте его (и VERSION в js/config.js) после обновлений,
      чтобы телефон не показывал старые файлы из кэша -->
-<link rel="stylesheet" href="css/style.css?v=48">
+<link rel="stylesheet" href="css/style.css?v=49">
 </head>
 
 <body>
@@ -26,8 +26,8 @@
 
   <!-- Секундомер заезда: появляется, когда вы пересекаете линию старта трассы -->
   <div id="runBanner">
-    <div id="runName"></div>
-    <div class="rb-row"><div id="runTime">00:00.00</div><span id="runDelta"></span></div>
+    <div class="rb-top"><div id="runName"></div><span id="runDelta"></span></div>
+    <div id="runTime">00:00.00</div>
     <div id="runInfo"></div>
     <button id="runShare">Поделиться заездом</button>
     <button id="runBtn">Отменить заезд</button>
@@ -393,33 +393,33 @@
   <button id="shViewerClose">Закрыть</button>
 </div>
 
-<script src="js/config.js?v=48"></script>   <!-- настройки -->
-<script src="js/utils.js?v=48"></script>    <!-- общие помощники -->
-<script src="js/map.js?v=48"></script>      <!-- карта -->
-<script src="js/ui.js?v=48"></script>
-<script src="js/speedo.js?v=48"></script>   <!-- спидометр (нижняя панель) -->
-<script src="js/api.js?v=48"></script>      <!-- хранение данных (трассы, рекорды) -->
-<script src="js/gps.js?v=48"></script>      <!-- GPS и запись трека -->
-<script src="js/snap.js?v=48"></script>     <!-- привязка к дорогам -->
-<script src="js/search.js?v=48"></script>   <!-- поиск трасс: карточки и фильтры -->
-<script src="js/track.js?v=48"></script>    <!-- карточка трассы: карта и рекорды -->
-<script src="js/routes.js?v=48"></script>   <!-- окно «Трассы» -->
-<script src="js/history.js?v=48"></script>   <!-- история заездов и тепловая карта -->
-<script src="js/launch.js?v=48"></script>    <!-- старт с места: подсказка, подготовка, светофор -->
-<script src="js/settings.js?v=48"></script>  <!-- настройки и «Трассы рядом» -->
-<script src="js/hud.js?v=48"></script>      <!-- проекция на стекло и настройка экрана -->
-<script src="js/turns.js?v=48"></script>     <!-- повороты трассы и их сложность -->
-<script src="js/signs.js?v=48"></script>     <!-- знаки поворотов: лента, проекция, звук, настройки -->
-<script src="js/welcome.js?v=48"></script>  <!-- приветствие (5 карточек) -->
-<script src="js/menu.js?v=48"></script>      <!-- боковое меню -->
-<script src="js/builder.js?v=48"></script>   <!-- создание трассы на карте -->
-<script src="js/confetti.js?v=48"></script> <!-- конфетти при рекорде -->
-<script src="js/profile.js?v=48"></script>  <!-- окно «Профиль» -->
-<script src="js/qr.js?v=48"></script>       <!-- QR-код для карточки -->
-<script src="js/cards.js?v=48"></script>    <!-- рисование карточек заезда -->
-<script src="js/share.js?v=48"></script>    <!-- «Поделиться»: окно, ссылки, отправка -->
-<script src="js/ride.js?v=48"></script>     <!-- заезд с другом: комната, общий светофор, итоги -->
-<script src="js/run.js?v=48"></script>      <!-- заезд: старт, секундомер, финиш -->
-<script src="js/app.js?v=48"></script>      <!-- запуск и кнопки -->
+<script src="js/config.js?v=49"></script>   <!-- настройки -->
+<script src="js/utils.js?v=49"></script>    <!-- общие помощники -->
+<script src="js/map.js?v=49"></script>      <!-- карта -->
+<script src="js/ui.js?v=49"></script>
+<script src="js/speedo.js?v=49"></script>   <!-- спидометр (нижняя панель) -->
+<script src="js/api.js?v=49"></script>      <!-- хранение данных (трассы, рекорды) -->
+<script src="js/gps.js?v=49"></script>      <!-- GPS и запись трека -->
+<script src="js/snap.js?v=49"></script>     <!-- привязка к дорогам -->
+<script src="js/search.js?v=49"></script>   <!-- поиск трасс: карточки и фильтры -->
+<script src="js/track.js?v=49"></script>    <!-- карточка трассы: карта и рекорды -->
+<script src="js/routes.js?v=49"></script>   <!-- окно «Трассы» -->
+<script src="js/history.js?v=49"></script>   <!-- история заездов и тепловая карта -->
+<script src="js/launch.js?v=49"></script>    <!-- старт с места: подсказка, подготовка, светофор -->
+<script src="js/settings.js?v=49"></script>  <!-- настройки и «Трассы рядом» -->
+<script src="js/hud.js?v=49"></script>      <!-- проекция на стекло и настройка экрана -->
+<script src="js/turns.js?v=49"></script>     <!-- повороты трассы и их сложность -->
+<script src="js/signs.js?v=49"></script>     <!-- знаки поворотов: лента, проекция, звук, настройки -->
+<script src="js/welcome.js?v=49"></script>  <!-- приветствие (5 карточек) -->
+<script src="js/menu.js?v=49"></script>      <!-- боковое меню -->
+<script src="js/builder.js?v=49"></script>   <!-- создание трассы на карте -->
+<script src="js/confetti.js?v=49"></script> <!-- конфетти при рекорде -->
+<script src="js/profile.js?v=49"></script>  <!-- окно «Профиль» -->
+<script src="js/qr.js?v=49"></script>       <!-- QR-код для карточки -->
+<script src="js/cards.js?v=49"></script>    <!-- рисование карточек заезда -->
+<script src="js/share.js?v=49"></script>    <!-- «Поделиться»: окно, ссылки, отправка -->
+<script src="js/ride.js?v=49"></script>     <!-- заезд с другом: комната, общий светофор, итоги -->
+<script src="js/run.js?v=49"></script>      <!-- заезд: старт, секундомер, финиш -->
+<script src="js/app.js?v=49"></script>      <!-- запуск и кнопки -->
 </body>
 </html>
